@@ -226,13 +226,13 @@ function pickN(arr,n){const a=arr.slice(),o=[];while(a.length&&o.length<n)o.push
 function photo(s){ return s.img?`<img loading="lazy" src="${esc(s.img)}" alt="" onerror="this.remove()">`:`<div class="none">写真なし</div>`; }
 let MIX = {};
 function pcard(p){ return `<a class="pcard" href="${esc(p.url)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(p.img)}" alt=""><span class="badge" style="background:${color(p.brand)}">${esc(p.brand)}</span></a>`; }
-// 店舗カード3枚ごとに商品カードを1枚ランダムに挟む
+// 店舗カードと商品カードを交互に並べる
 function mix(list){
   const pool = [];
   Object.keys(PRODUCTS).forEach(b => { if (state.brands.size===0 || state.brands.has(b)) PRODUCTS[b].forEach(p => pool.push({...p, brand:b})); });
   if (!pool.length || state.q) return list.map(card).join("");
   let out = "";
-  list.forEach((s, i) => { out += card(s); if (i % 3 === 2) { if (!MIX[i]) MIX[i] = pool[Math.floor(Math.random()*pool.length)]; out += pcard(MIX[i]); } });
+  list.forEach((s, i) => { out += card(s); { if (!MIX[i]) MIX[i] = pool[Math.floor(Math.random()*pool.length)]; out += pcard(MIX[i]); } });
   return out;
 }
 function step(el, d){ const sl=el.querySelectorAll(".sl"), dt=el.querySelectorAll(".dots i"); if (sl.length<2) return; const i=(+el.dataset.i+d+sl.length)%sl.length; sl.forEach((x,k)=>x.classList.toggle("on",k===i)); dt.forEach((x,k)=>x.classList.toggle("on",k===i)); el.dataset.i=i; }
