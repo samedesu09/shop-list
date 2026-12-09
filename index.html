@@ -259,12 +259,12 @@ function pcard(p){
 }
 function productPool(){
   const pool = [];
-  Object.keys(PRODUCTS).forEach(b => { if (state.brands.size===0 || state.brands.has(b)) PRODUCTS[b].forEach(p => { if ((!state.model || p.model===state.model) && (state.mark || !MARKS.has(p.url))) pool.push({...p, brand:b}); }); });
+  Object.keys(PRODUCTS).forEach(b => { if (state.brands.size===0 || state.brands.has(b)) PRODUCTS[b].forEach(p => { if ((!state.model || p.model.split('、').includes(state.model)) && (state.mark || !MARKS.has(p.url))) pool.push({...p, brand:b}); }); });
   return pool;
 }
 function models(){
   const m = {};
-  Object.keys(PRODUCTS).forEach(b => { if (state.brands.size===0 || state.brands.has(b)) PRODUCTS[b].forEach(p => { if (p.model) m[p.model]=(m[p.model]||0)+1; }); });
+  Object.keys(PRODUCTS).forEach(b => { if (state.brands.size===0 || state.brands.has(b)) PRODUCTS[b].forEach(p => { if (p.model) p.model.split('、').forEach(k => m[k]=(m[k]||0)+1); }); });
   return Object.entries(m).sort((a,b)=>b[1]-a[1]);
 }
 function drawModels(){
