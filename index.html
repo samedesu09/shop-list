@@ -64,6 +64,17 @@ main{padding:12px 12px 100px;display:grid;gap:12px;grid-template-columns:1fr}
 .hint{font-size:12px;color:var(--sub);margin:6px 0 0}
 .toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:13px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 .toast.show{opacity:1}
+.slider{position:absolute;inset:0}
+.ph .sl{position:absolute;inset:0;opacity:0;transition:opacity .6s;pointer-events:none}
+.ph .sl.on{opacity:1;pointer-events:auto;z-index:1}
+.ph .sl img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ph .cap{position:absolute;left:0;right:0;bottom:0;padding:22px 12px 9px;background:linear-gradient(transparent,rgba(0,0,0,.7));color:#fff;font-size:12px;line-height:1.35}
+.ph .cap span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ph .cap b{display:block;font-size:14px;margin-top:2px}
+.dots{position:absolute;left:50%;transform:translateX(-50%);top:16px;display:flex;gap:5px;z-index:3}
+.dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 0 2px rgba(0,0,0,.4)}
+.dots i.on{background:#fff}
+.badge,.edit{z-index:3}
 </style>
 </head>
 <body>
@@ -129,6 +140,7 @@ const COLORS = {"アモスタイル":"#d0607f","フランデランジェリー":
 const PREFS = ["オンライン","北海道","青森県","岩手県","宮城県","秋田県","山形県","福島県","茨城県","栃木県","群馬県","埼玉県","千葉県","東京都","神奈川県","新潟県","富山県","石川県","福井県","山梨県","長野県","岐阜県","静岡県","愛知県","三重県","滋賀県","京都府","大阪府","兵庫県","奈良県","和歌山県","鳥取県","島根県","岡山県","広島県","山口県","徳島県","香川県","愛媛県","高知県","福岡県","佐賀県","長崎県","熊本県","大分県","宮崎県","鹿児島県","沖縄県"];
 const PAGE = 40;
 
+let PRODUCTS = {};
 let shops = [], sha = null, shown = PAGE, editing = null, pendingImg = null;
 const state = {brands:new Set(), pref:"", q:""};
 const $ = id => document.getElementById(id);
@@ -159,6 +171,7 @@ async function load(){
     const r = await fetch("data.json?t=" + Date.now(), {cache:"no-store"});
     shops = (await r.json()).shops; sha = null;
   }
+  try { PRODUCTS = await (await fetch("products.json?t=" + Date.now(), {cache:"no-store"})).json(); } catch (e) { PRODUCTS = {}; }
   setup(); render();
 }
 
@@ -206,10 +219,27 @@ function filtered(){
   return shops.filter(s => (state.brands.size===0 || state.brands.has(s.brand)) && (!state.pref || s.pref===state.pref) && (!q || (s.name+" "+s.pref+" "+s.brand).toLowerCase().includes(q)));
 }
 function reset(){ shown = PAGE; render(); window.scrollTo({top:0}); }
+function pickN(arr,n){const a=arr.slice(),o=[];while(a.length&&o.length<n)o.push(a.splice(Math.floor(Math.random()*a.length),1)[0]);return o;}
+function photo(s){
+  const prods = PRODUCTS[s.brand] || [];
+  if (!prods.length) return s.img?`<img loading="lazy" src="${esc(s.img)}" alt="" onerror="this.remove()">`:`<div class="none">写真なし</div>`;
+  const slides = [];
+  if (s.img) slides.push(`<div class="sl"><img loading="lazy" src="${esc(s.img)}" alt=""></div>`);
+  pickN(prods, 5).forEach(p => slides.push(`<a class="sl" href="${esc(p.url)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(p.img)}" alt=""><div class="cap"><span>${esc(p.name)}</span>${p.price?`<b>¥${Number(p.price).toLocaleString()}</b>`:""}</div></a>`));
+  slides[0] = slides[0].replace('class="sl"', 'class="sl on"');
+  return `<div class="slider" data-i="0">${slides.join("")}<div class="dots">${slides.map((_,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div></div>`;
+}
+function step(el, d){ const sl=el.querySelectorAll(".sl"), dt=el.querySelectorAll(".dots i"); if (sl.length<2) return; const i=(+el.dataset.i+d+sl.length)%sl.length; sl.forEach((x,k)=>x.classList.toggle("on",k===i)); dt.forEach((x,k)=>x.classList.toggle("on",k===i)); el.dataset.i=i; }
+// 画面に見えているカードだけ3.5秒ごとに切り替え
+setInterval(()=>{ document.querySelectorAll(".slider").forEach(el=>{ const r=el.getBoundingClientRect(); if (r.bottom>0 && r.top<innerHeight) step(el,1); }); }, 3500);
+// 左右スワイプで切り替え
+document.addEventListener("touchstart", e=>{ const el=e.target.closest(".slider"); if (el) el._x=e.touches[0].clientX; }, {passive:true});
+document.addEventListener("touchend", e=>{ const el=e.target.closest(".slider"); if (el && el._x!=null){ const dx=e.changedTouches[0].clientX-el._x; if (Math.abs(dx)>40){ step(el, dx<0?1:-1); el._sw=Date.now(); } el._x=null; } }, {passive:true});
+document.addEventListener("click", e=>{ const el=e.target.closest(".slider"); if (el && el._sw && Date.now()-el._sw<500) e.preventDefault(); }, true);
 function card(s){
   const map = "https://www.google.com/maps/search/" + encodeURIComponent(s.name);
   return `<article class="card">
-    <div class="ph">${s.img?`<img loading="lazy" src="${esc(s.img)}" alt="" onerror="this.remove()">`:`<div class="none">写真なし</div>`}
+    <div class="ph">${photo(s)}
       <span class="badge" style="background:${color(s.brand)}">${esc(s.brand)}</span>
       <button class="edit" data-id="${esc(s.id)}">✎ 編集</button></div>
     <div class="body">
