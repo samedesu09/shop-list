@@ -78,6 +78,13 @@ main{padding:12px 12px 100px;display:grid;gap:12px;grid-template-columns:1fr}
 .pcard{display:block;position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .pcard img{display:block;width:100%;height:auto}
 .pcard .badge{position:absolute;left:10px;top:10px}
+.pcard .pimgs{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;aspect-ratio:3/4;background:#fff}
+.pcard .pimgs::-webkit-scrollbar{display:none}
+.pcard .pimgs a{flex:0 0 100%;scroll-snap-align:start;display:block}
+.pcard .pimgs img{width:100%;height:100%;object-fit:contain;display:block}
+.pcard .model{position:absolute;left:10px;bottom:10px;font-size:12px;font-weight:700;color:#fff;background:rgba(0,0,0,.55);padding:3px 9px;border-radius:999px;z-index:3}
+.pcard .pcount{position:absolute;right:10px;top:10px;font-size:12px;color:#fff;background:rgba(0,0,0,.5);padding:2px 8px;border-radius:999px;z-index:3}
+#models{margin-top:6px}
 </style>
 </head>
 <body>
@@ -88,6 +95,7 @@ main{padding:12px 12px 100px;display:grid;gap:12px;grid-template-columns:1fr}
     <select id="pref"><option value="">全国</option></select>
   </div>
   <div class="chips" id="brands"></div>
+  <div class="chips" id="models"></div>
 </header>
 <main id="list"><div class="empty">読み込み中…</div></main>
 <button class="fab" id="btnAdd" aria-label="店舗を追加">＋</button>
@@ -142,10 +150,11 @@ const API = `https://api.github.com/repos/${OWNER}/${REPO}/contents/`;
 const COLORS = {"アモスタイル":"#d0607f","フランデランジェリー":"#8a6bb8","エメフィール":"#e0828f","アンフィ":"#5b8fb0","チュチュアンナ":"#d9943e","ラヴィジュール":"#2b2427"};
 const PREFS = ["オンライン","北海道","青森県","岩手県","宮城県","秋田県","山形県","福島県","茨城県","栃木県","群馬県","埼玉県","千葉県","東京都","神奈川県","新潟県","富山県","石川県","福井県","山梨県","長野県","岐阜県","静岡県","愛知県","三重県","滋賀県","京都府","大阪府","兵庫県","奈良県","和歌山県","鳥取県","島根県","岡山県","広島県","山口県","徳島県","香川県","愛媛県","高知県","福岡県","佐賀県","長崎県","熊本県","大分県","宮崎県","鹿児島県","沖縄県"];
 const PAGE = 40;
+const PRODUCT_FILES = {"フランデランジェリー":"p-fran.json","DRW":"p-drw.json","ラブラン":"p-loveran.json","エメフィール":"p-aimerfeel.json","ラヴィジュール":"p-ravijour.json"};
 
 let PRODUCTS = {};
 let shops = [], sha = null, shown = PAGE, editing = null, pendingImg = null;
-const state = {brands:new Set(), pref:"", q:""};
+const state = {brands:new Set(), pref:"", q:"", model:""};
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const store = { get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}, del(k){try{localStorage.removeItem(k)}catch(e){}} };
@@ -174,7 +183,13 @@ async function load(){
     const r = await fetch("data.json?t=" + Date.now(), {cache:"no-store"});
     shops = (await r.json()).shops; sha = null;
   }
-  try { PRODUCTS = await (await fetch("products.json?t=" + Date.now(), {cache:"no-store"})).json(); } catch (e) { PRODUCTS = {}; }
+  PRODUCTS = {};
+  await Promise.all(Object.entries(PRODUCT_FILES).map(async ([b, f]) => {
+    try {
+      const j = await (await fetch(f + "?t=" + Date.now(), {cache:"no-store"})).json();
+      PRODUCTS[b] = j.items.map(([name, price, u, imgs, model]) => ({name, price, url: j.base_url + u, imgs: imgs.map(x => j.base_img + x), model: model || ""}));
+    } catch (e) {}
+  }));
   setup(); render();
 }
 
@@ -215,6 +230,7 @@ function drawBrands(){
   const mk = (label, on, fn) => { const b=document.createElement("button"); b.className="chip"+(on?" on":""); b.textContent=label; b.onclick=fn; box.appendChild(b); };
   mk("すべて", state.brands.size===0, ()=>{ state.brands.clear(); drawBrands(); reset(); });
   brands().forEach(b => mk(`${b} ${shops.filter(s=>s.brand===b).length}`, state.brands.has(b), ()=>{ state.brands.has(b)?state.brands.delete(b):state.brands.add(b); drawBrands(); reset(); }));
+  drawModels();
   $("brandList").innerHTML = brands().map(b=>`<option value="${esc(b)}">`).join("");
 }
 function filtered(){
@@ -225,16 +241,47 @@ function reset(){ MIX = {}; shown = PAGE; render(); window.scrollTo({top:0}); }
 function pickN(arr,n){const a=arr.slice(),o=[];while(a.length&&o.length<n)o.push(a.splice(Math.floor(Math.random()*a.length),1)[0]);return o;}
 function photo(s){ return s.img?`<img loading="lazy" src="${esc(s.img)}" alt="" onerror="this.remove()">`:`<div class="none">写真なし</div>`; }
 let MIX = {};
-function pcard(p){ return `<a class="pcard" href="${esc(p.url)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(p.img)}" alt=""><span class="badge" style="background:${color(p.brand)}">${esc(p.brand)}</span></a>`; }
-// 店舗カードと商品カードを交互に並べる
-function mix(list){
+function pcard(p){
+  const n = p.imgs.length;
+  return `<div class="pcard"><div class="pimgs">${p.imgs.map(u=>`<a href="${esc(p.url)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(u)}" alt=""></a>`).join("")}</div>
+    <span class="badge" style="background:${color(p.brand)}">${esc(p.brand)}</span>${p.model?`<span class="model">${esc(p.model)}</span>`:""}${n>1?`<span class="pcount">1/${n}</span>`:""}</div>`;
+}
+function productPool(){
   const pool = [];
-  Object.keys(PRODUCTS).forEach(b => { if (state.brands.size===0 || state.brands.has(b)) PRODUCTS[b].forEach(p => pool.push({...p, brand:b})); });
+  Object.keys(PRODUCTS).forEach(b => { if (state.brands.size===0 || state.brands.has(b)) PRODUCTS[b].forEach(p => { if (!state.model || p.model===state.model) pool.push({...p, brand:b}); }); });
+  return pool;
+}
+function models(){
+  const m = {};
+  Object.keys(PRODUCTS).forEach(b => { if (state.brands.size===0 || state.brands.has(b)) PRODUCTS[b].forEach(p => { if (p.model) m[p.model]=(m[p.model]||0)+1; }); });
+  return Object.entries(m).sort((a,b)=>b[1]-a[1]);
+}
+function drawModels(){
+  const box = $("models"), list = models(); box.innerHTML = "";
+  if (state.model && !list.some(([k])=>k===state.model)) state.model = "";
+  box.style.display = list.length ? "flex" : "none";
+  const mk = (label, on, fn) => { const b=document.createElement("button"); b.className="chip"+(on?" on":""); b.textContent=label; b.onclick=fn; box.appendChild(b); };
+  mk("モデル：すべて", !state.model, ()=>{ state.model=""; drawModels(); reset(); });
+  list.forEach(([k,c]) => mk(`👤 ${k} ${c}`, state.model===k, ()=>{ state.model = state.model===k ? "" : k; drawModels(); reset(); }));
+}
+// 店舗カードと商品カードを交互に並べる（店舗が少ないときは商品を後ろに追加）
+function mix(list){
+  const pool = productPool();
+  if (state.model) { if (!MIX.m) MIX.m = pool.sort(() => Math.random() - .5); return MIX.m.map(pcard).join(""); }
   if (!pool.length || state.q) return list.map(card).join("");
+  const take = i => { if (!MIX[i]) MIX[i] = pool[Math.floor(Math.random()*pool.length)]; return pcard(MIX[i]); };
   let out = "";
-  list.forEach((s, i) => { out += card(s); { if (!MIX[i]) MIX[i] = pool[Math.floor(Math.random()*pool.length)]; out += pcard(MIX[i]); } });
+  list.forEach((s, i) => { out += card(s) + take(i); });
+  if (list.length < PAGE) {
+    const extra = Math.min(pool.length, PAGE) - list.length;
+    const used = new Set(list.map((_, i) => MIX[i] && MIX[i].url));
+    if (!MIX.rest) MIX.rest = pool.filter(p => !used.has(p.url)).sort(() => Math.random() - .5).slice(0, Math.max(0, extra));
+    out += MIX.rest.map(pcard).join("");
+  }
   return out;
 }
+// 商品写真を横にスワイプしたら「2/5」の表示を更新
+document.addEventListener("scroll", e => { const el = e.target; if (!el.classList || !el.classList.contains("pimgs")) return; const c = el.parentElement.querySelector(".pcount"); if (c) c.textContent = (Math.round(el.scrollLeft / el.clientWidth) + 1) + "/" + el.children.length; }, true);
 function step(el, d){ const sl=el.querySelectorAll(".sl"), dt=el.querySelectorAll(".dots i"); if (sl.length<2) return; const i=(+el.dataset.i+d+sl.length)%sl.length; sl.forEach((x,k)=>x.classList.toggle("on",k===i)); dt.forEach((x,k)=>x.classList.toggle("on",k===i)); el.dataset.i=i; }
 // 画面に見えているカードだけ3.5秒ごとに切り替え
 setInterval(()=>{ document.querySelectorAll(".slider").forEach(el=>{ const r=el.getBoundingClientRect(); if (r.bottom>0 && r.top<innerHeight) step(el,1); }); }, 3500);
@@ -257,8 +304,8 @@ function card(s){
 }
 function render(){
   const rows = filtered();
-  $("count").textContent = rows.length + "件";
-  $("list").innerHTML = rows.length ? mix(rows.slice(0, shown)) + (rows.length > shown ? `<button class="more" id="more">もっと見る（残り${rows.length-shown}件）</button>` : "") : `<div class="empty">該当する店舗がありません</div>`;
+  $("count").textContent = (state.model ? productPool().length : rows.length) + "件";
+  $("list").innerHTML = rows.length ? mix(rows.slice(0, shown)) + (!state.model && rows.length > shown ? `<button class="more" id="more">もっと見る（残り${rows.length-shown}件）</button>` : "") : `<div class="empty">該当する店舗がありません</div>`;
   const m = $("more"); if (m) m.onclick = () => { shown += PAGE; render(); };
 }
 // 下までスクロールしたら自動で続きを表示
