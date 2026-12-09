@@ -61,6 +61,7 @@ a.slide img{object-fit:cover;object-position:center}
 .pickup .three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 @media(min-width:640px){.pickup{grid-template-columns:repeat(3,1fr)}.pickup .three{grid-column:1/-1}}
 .pickup[hidden]{display:none}
+.ptl{grid-column:1/-1;text-align:center;font-family:var(--serif);font-weight:500;font-size:20px;letter-spacing:.24em;padding-top:8px}
 /* brand banners */
 .brandban{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px 12px 6px}
 @media(min-width:640px){.brandban{grid-template-columns:repeat(4,1fr)}}
@@ -213,6 +214,13 @@ const LOVERAN_BANNERS = {
   top: [["topbannar/26_12_4_topbanner.webp","/view/item/000000004950"],["topbannar/26_11_20_topbanner.webp","/view/item/000000005225"],["topbannar/26_11_4_topbanner.webp","/view/item/000000005172"]],
   sub: [["subbanner/26_11_newarrival_subbanner.webp","/view/category/ct68"],["subbanner/26_12_LOVE2nd_christmas.webp","/view/category/ct867"],["subbanner/26_11_happybag_760_180.webp","/view/category/ct170"]],
   brand: [["img/top/bnr_loveran.png","/view/category/ct920"],["img/top/bnr_coco_linge.png","/view/category/ct909"],["img/top/bnr_love2nd.png","/view/category/ct867"]]
+};
+// DRW公式サイトのバナー（画像, リンク先）
+const DRW_BANNERS = {
+  img: "https://d-rw.com/Contents/", site: "https://d-rw.com",
+  top: [["Feature/261209_DRW_Mieloa_768_427.jpg","/page/mieloa"],["Feature/261209_DRW_rosem_768_427.jpg","/page/rosem"],["Feature/260619_DRW_enfel_768_427.jpg","/page/enfel"],["Feature/%E5%90%8D%E7%A7%B0%E6%9C%AA%E8%A8%AD%E5%AE%9A-1.jpg","/Page/skincolor_lingerie"]],
+  sub: [["Page/Img/261208_DRW_GIFT_640_110.gif","/page/babydoll_novelty"]],
+  tiles: [["Page/Img/261020_DRW_KOI_640_427.jpg","/page/winter_lingerie"],["Page/Img/261119_DRW_RW_640_427_B.jpg","/page/otomari_date"],["Page/Img/260521_DRW_RED_640_427_A.jpg","/page/redlingerie"]]
 };
 const PRODUCT_FILES = {"フランデランジェリー":"p-fran.json","DRW":"p-drw.json","ラブラン":"p-loveran.json","エメフィール":"p-aimerfeel.json","ラヴィジュール":"p-minamo.json"};
 
@@ -478,10 +486,13 @@ function drawHome(){
   const slides = Object.keys(byB).map(b => ({b, ps: pickN(byB[b], 2)}));
   $("slides").innerHTML = slides.map(({b, ps}) => `<button class="slide" data-b="${esc(b)}">${ps.map(p => `<img src="${esc(p.imgs[0])}" alt="" loading="lazy">`).join("")}<span class="ov"><span class="sc">${esc(ROMAN[b]||b)}</span><span class="sub">♥ ${esc(b)} ・ ${byB[b].length} items ♥</span></span></button>`).join("");
   const LB = "https://gigaplus.makeshop.jp/loveran/", LS = "https://www.loveran.shop";
-  const ban = LOVERAN_BANNERS.top.map(([img, u]) => `<a class="slide" href="${LS + u}" target="_blank" rel="noopener"><img src="${LB + img}" alt=""></a>`).join("");
-  $("slides").innerHTML = ban + $("slides").innerHTML;
-  $("pickup").innerHTML = LOVERAN_BANNERS.sub.map(([img, u]) => `<a href="${LS + u}" target="_blank" rel="noopener"><img src="${LB + img}" alt="" loading="lazy"></a>`).join("")
-    + `<div class="three">${LOVERAN_BANNERS.brand.map(([img, u]) => `<a href="${LS + u}" target="_blank" rel="noopener"><img src="${LB + img}" alt="" loading="lazy"></a>`).join("")}</div>`;
+  const A = ([img, u], cls) => `<a${cls ? ` class="${cls}"` : ""} href="${u}" target="_blank" rel="noopener"><img src="${img}" alt="" loading="lazy"></a>`;
+  const L = x => x.map(([i, u]) => [LB + i, LS + u]), D = x => x.map(([i, u]) => [DRW_BANNERS.img + i, DRW_BANNERS.site + u]);
+  const lt = L(LOVERAN_BANNERS.top), dt = D(DRW_BANNERS.top), ban = [];
+  for (let i = 0; i < Math.max(lt.length, dt.length); i++) { if (lt[i]) ban.push(A(lt[i], "slide")); if (dt[i]) ban.push(A(dt[i], "slide")); }
+  $("slides").innerHTML = ban.join("") + $("slides").innerHTML;
+  $("pickup").innerHTML = `<div class="ptl">LOVERAN</div>` + L(LOVERAN_BANNERS.sub).map(b => A(b)).join("") + `<div class="three">${L(LOVERAN_BANNERS.brand).map(b => A(b)).join("")}</div>`
+    + `<div class="ptl">DRW</div>` + D(DRW_BANNERS.sub).map(b => A(b)).join("") + `<div class="three">${D(DRW_BANNERS.tiles).map(b => A(b)).join("")}</div>`;
   $("hdots").innerHTML = [...$("slides").children].map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("");
   const all = [...new Set([...brands(), ...Object.keys(PRODUCTS)])];
   $("brandban").innerHTML = all.map(b => { const n = shops.filter(s => s.brand === b && s.pref !== "オンライン").length, m = (PRODUCTS[b] || []).length; return `<button class="bb" data-b="${esc(b)}" style="background-color:${DEEP[b] || color(b)}"><b>${esc(ROMAN[b] || b)}</b><span>♥ ${n ? "Shop " + n : "Online"}${m ? " ・ Items " + m : ""} ♥</span></button>`; }).join("");
