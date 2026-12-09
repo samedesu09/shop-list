@@ -85,17 +85,28 @@ main{padding:12px 12px 100px;display:grid;gap:12px;grid-template-columns:1fr}
 .pcard .model{position:absolute;left:10px;bottom:10px;font-size:12px;font-weight:700;color:#fff;background:rgba(0,0,0,.55);padding:3px 9px;border-radius:999px;z-index:3}
 .pcard .pcount{position:absolute;right:10px;top:10px;font-size:12px;color:#fff;background:rgba(0,0,0,.5);padding:2px 8px;border-radius:999px;z-index:3}
 #models{margin-top:6px}
+.markbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;padding:8px 10px;background:#fbf1f4;border-radius:10px;font-size:12px;color:#8a3c55}
+.markbar[hidden]{display:none}
+.markbar button{border:1px solid #e8c6d2;background:#fff;border-radius:999px;padding:4px 10px;font-size:12px}
+main.marking{grid-template-columns:repeat(3,1fr);gap:6px}
+@media(min-width:640px){main.marking{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}
+.mcard{position:relative;aspect-ratio:3/4;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.mcard img{width:100%;height:100%;object-fit:contain;display:block}
+.mcard .chk{display:none;position:absolute;inset:0;background:rgba(194,87,122,.45);color:#fff;font-size:34px;font-weight:700;place-items:center}
+.mcard.on .chk{display:grid}
+.mcard.on{outline:3px solid var(--accent);outline-offset:-3px}
 </style>
 </head>
 <body>
 <header>
-  <div class="top"><h1>ショップ一覧</h1><span class="count" id="count"></span><button class="icon" id="btnSettings" aria-label="設定">⚙</button></div>
+  <div class="top"><h1>ショップ一覧</h1><span class="count" id="count"></span><button class="icon" id="btnMark" aria-label="選択モード">☑</button><button class="icon" id="btnSettings" aria-label="設定">⚙</button></div>
   <div class="search">
     <input type="search" id="q" placeholder="店名・モール名で検索">
     <select id="pref"><option value="">全国</option></select>
   </div>
   <div class="chips" id="brands"></div>
   <div class="chips" id="models"></div>
+  <div id="markbar" class="markbar" hidden>外したい商品をタップ（もう一度で解除）<span id="markCount"></span><button id="btnMarkSave">GitHubに保存</button><button id="btnMarkDone">終了</button></div>
 </header>
 <main id="list"><div class="empty">読み込み中…</div></main>
 <button class="fab" id="btnAdd" aria-label="店舗を追加">＋</button>
@@ -248,7 +259,7 @@ function pcard(p){
 }
 function productPool(){
   const pool = [];
-  Object.keys(PRODUCTS).forEach(b => { if (state.brands.size===0 || state.brands.has(b)) PRODUCTS[b].forEach(p => { if (!state.model || p.model===state.model) pool.push({...p, brand:b}); }); });
+  Object.keys(PRODUCTS).forEach(b => { if (state.brands.size===0 || state.brands.has(b)) PRODUCTS[b].forEach(p => { if ((!state.model || p.model===state.model) && (state.mark || !MARKS.has(p.url))) pool.push({...p, brand:b}); }); });
   return pool;
 }
 function models(){
@@ -289,6 +300,28 @@ setInterval(()=>{ document.querySelectorAll(".slider").forEach(el=>{ const r=el.
 document.addEventListener("touchstart", e=>{ const el=e.target.closest(".slider"); if (el) el._x=e.touches[0].clientX; }, {passive:true});
 document.addEventListener("touchend", e=>{ const el=e.target.closest(".slider"); if (el && el._x!=null){ const dx=e.changedTouches[0].clientX-el._x; if (Math.abs(dx)>40){ step(el, dx<0?1:-1); el._sw=Date.now(); } el._x=null; } }, {passive:true});
 document.addEventListener("click", e=>{ const el=e.target.closest(".slider"); if (el && el._sw && Date.now()-el._sw<500) e.preventDefault(); }, true);
+let MARKS = new Set((() => { try { return JSON.parse(localStorage.getItem("marks") || "[]"); } catch (e) { return []; } })());
+function saveMarksLocal(){ store.set("marks", JSON.stringify([...MARKS])); $("markCount").textContent = `（${MARKS.size}件マーク中）`; }
+// 選択モード：商品写真をサムネイルで並べて、外したいものをタップでマーク
+function renderMark(){
+  const pool = productPool();
+  $("list").className = "marking";
+  $("count").textContent = pool.length + "件";
+  $("list").innerHTML = pool.slice(0, shown).map(p => `<div class="mcard${MARKS.has(p.url)?" on":""}" data-u="${esc(p.url)}"><img loading="lazy" src="${esc(p.imgs[0])}" alt=""><span class="chk">✓</span></div>`).join("")
+    + (pool.length > shown ? `<button class="more" id="more">もっと見る（残り${pool.length-shown}件）</button>` : "");
+  const m = $("more"); if (m) m.onclick = () => { shown += PAGE * 2; render(); };
+}
+document.addEventListener("click", e => { const c = e.target.closest(".mcard"); if (!c || !state.mark) return; const u = c.dataset.u; MARKS.has(u) ? MARKS.delete(u) : MARKS.add(u); c.classList.toggle("on"); saveMarksLocal(); });
+$("btnMark").onclick = () => { state.mark = !state.mark; $("markbar").hidden = !state.mark; $("btnAdd").style.display = state.mark ? "none" : ""; saveMarksLocal(); reset(); };
+$("btnMarkDone").onclick = () => $("btnMark").onclick();
+$("btnMarkSave").onclick = async () => {
+  try {
+    if (!token()) { openSettings(); toast("先にトークンを設定してください", 3000); return; }
+    let sha; try { sha = (await gh("marks.json")).sha; } catch (e) {}
+    await gh("marks.json", {method:"PUT", body: JSON.stringify({message:"マークを保存", content: b64encode(JSON.stringify([...MARKS]) + "\n"), sha, branch: BRANCH})});
+    toast(`${MARKS.size}件のマークをGitHubに保存しました`);
+  } catch (e) { toast("保存できませんでした：" + e.message, 4000); }
+};
 function card(s){
   const map = "https://www.google.com/maps/search/" + encodeURIComponent(s.name);
   return `<article class="card">
@@ -303,6 +336,8 @@ function card(s){
     </div></article>`;
 }
 function render(){
+  if (state.mark) return renderMark();
+  $("list").className = "";
   const rows = filtered();
   $("count").textContent = (state.model ? productPool().length : rows.length) + "件";
   $("list").innerHTML = rows.length ? mix(rows.slice(0, shown)) + (!state.model && rows.length > shown ? `<button class="more" id="more">もっと見る（残り${rows.length-shown}件）</button>` : "") : `<div class="empty">該当する店舗がありません</div>`;
