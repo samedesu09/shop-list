@@ -32,17 +32,19 @@ h1{margin:0;font-family:var(--serif);font-weight:500;font-size:28px;letter-spaci
 .band{position:sticky;top:0;z-index:20;background:var(--band);padding:8px 0 8px}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:0 12px}
 .chips::-webkit-scrollbar{display:none}
-.chip{flex:none;border:1px solid #333;background:transparent;border-radius:999px;padding:5px 14px;font-size:13px;white-space:nowrap;color:#333}
+.chips{align-items:center}
+.lbl{flex:none;min-width:46px;font-family:var(--serif);font-weight:600;font-size:12px;letter-spacing:.14em;color:#666}
+.chip{flex:none;border:1px solid #333;background:transparent;border-radius:999px;padding:4px 13px;font-size:13px;line-height:1.5;white-space:nowrap;color:#333}
+.chip small{font-size:10px;color:#888;margin-left:4px}
 .chip.on{background:#333;color:#fff}
+.chip.on small{color:#ccc}
 #models{margin-top:7px}
-#models .chip{border-color:#999;font-size:12px;padding:4px 12px;color:#555}
-#models .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 /* hero banner */
 .hero{position:relative;margin-bottom:6px}
 .hero[hidden],.brandban[hidden],.sec[hidden]{display:none}
 .slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
 .slides::-webkit-scrollbar{display:none}
-.slide{flex:0 0 100%;scroll-snap-align:center;position:relative;aspect-ratio:4/3;background:#f4efec;display:flex;overflow:hidden;border:0;padding:0;cursor:pointer}
+.slide{flex:0 0 100%;scroll-snap-align:center;position:relative;aspect-ratio:16/9;background:#f4efec;display:flex;overflow:hidden;border:0;padding:0;cursor:pointer}
 .slide img{flex:1;min-width:0;height:100%;object-fit:cover;object-position:top}
 .slide img+img{border-left:3px solid #fff}
 .slide .ov{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.42),rgba(0,0,0,0) 65%);display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:0 18px 20px;color:#fff;text-align:left}
@@ -52,6 +54,13 @@ h1{margin:0;font-family:var(--serif);font-weight:500;font-size:28px;letter-spaci
 .hdots i{width:10px;height:10px;border-radius:50%;border:1px solid #333;background:#fff}
 .hdots i.on{background:#333}
 @media(min-width:640px){.slide{aspect-ratio:21/9}.slide .sc{font-size:64px}}
+a.slide img{object-fit:cover;object-position:center}
+@media(min-width:640px){a.slide{aspect-ratio:21/9;background:#fde8e6}a.slide img{object-fit:contain}}
+.pickup{display:grid;gap:12px;padding:16px 12px 0}
+.pickup a{display:block}.pickup img{display:block;width:100%;height:auto}
+.pickup .three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+@media(min-width:640px){.pickup{grid-template-columns:repeat(3,1fr)}.pickup .three{grid-column:1/-1}}
+.pickup[hidden]{display:none}
 /* brand banners */
 .brandban{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px 12px 6px}
 @media(min-width:640px){.brandban{grid-template-columns:repeat(4,1fr)}}
@@ -139,6 +148,7 @@ main.marking{grid-template-columns:repeat(3,1fr);gap:6px}
 <div class="band"><div class="chips" id="brands"></div><div class="chips" id="models"></div>
   <div id="markbar" class="markbar" hidden>外したい商品をタップ（もう一度で解除）<span id="markCount"></span><button id="btnMarkSave">GitHubに保存</button><button id="btnMarkDone">終了</button></div></div>
 <section class="hero" id="hero" hidden><div class="slides" id="slides"></div><div class="hdots" id="hdots"></div></section>
+<section class="pickup" id="pickup" hidden></section>
 <section class="brandban" id="brandban" hidden></section>
 <div class="sec" id="sec"><h2 id="secT">SHOP &amp; ITEMS</h2><p id="secS">店舗とアイテム</p></div>
 <main id="list"><div class="empty">読み込み中…</div></main>
@@ -198,6 +208,12 @@ const ROMAN = {"アモスタイル":"AMOSTYLE","フランデランジェリー":
 const DEEP = {"アモスタイル":"#a83a5a","フランデランジェリー":"#5e4590","エメフィール":"#b94d63","アンフィ":"#35627f","チュチュアンナ":"#a8661f","ラヴィジュール":"#2b2427","DRW":"#7d1730","ラブラン":"#9c1b34"};
 const PREFS = ["オンライン","北海道","青森県","岩手県","宮城県","秋田県","山形県","福島県","茨城県","栃木県","群馬県","埼玉県","千葉県","東京都","神奈川県","新潟県","富山県","石川県","福井県","山梨県","長野県","岐阜県","静岡県","愛知県","三重県","滋賀県","京都府","大阪府","兵庫県","奈良県","和歌山県","鳥取県","島根県","岡山県","広島県","山口県","徳島県","香川県","愛媛県","高知県","福岡県","佐賀県","長崎県","熊本県","大分県","宮崎県","鹿児島県","沖縄県"];
 const PAGE = 40;
+// ラブラン公式サイトのバナー（画像, リンク先）
+const LOVERAN_BANNERS = {
+  top: [["topbannar/26_12_4_topbanner.webp","/view/item/000000004950"],["topbannar/26_11_20_topbanner.webp","/view/item/000000005225"],["topbannar/26_11_4_topbanner.webp","/view/item/000000005172"]],
+  sub: [["subbanner/26_11_newarrival_subbanner.webp","/view/category/ct68"],["subbanner/26_12_LOVE2nd_christmas.webp","/view/category/ct867"],["subbanner/26_11_happybag_760_180.webp","/view/category/ct170"]],
+  brand: [["img/top/bnr_loveran.png","/view/category/ct920"],["img/top/bnr_coco_linge.png","/view/category/ct909"],["img/top/bnr_love2nd.png","/view/category/ct867"]]
+};
 const PRODUCT_FILES = {"フランデランジェリー":"p-fran.json","DRW":"p-drw.json","ラブラン":"p-loveran.json","エメフィール":"p-aimerfeel.json","ラヴィジュール":"p-minamo.json"};
 
 let PRODUCTS = {};
@@ -275,9 +291,10 @@ function setup(){
 function brands(){ return [...new Set(shops.map(s=>s.brand).filter(Boolean))]; }
 function drawBrands(){
   const box = $("brands"); box.innerHTML = "";
-  const mk = (label, on, fn) => { const b=document.createElement("button"); b.className="chip"+(on?" on":""); b.textContent=label; b.onclick=fn; box.appendChild(b); };
-  mk("すべて", state.brands.size===0, ()=>{ state.brands.clear(); drawBrands(); reset(); });
-  brands().forEach(b => mk(`${b} ${shops.filter(s=>s.brand===b).length}`, state.brands.has(b), ()=>{ state.brands.has(b)?state.brands.delete(b):state.brands.add(b); drawBrands(); reset(); }));
+  const mk = (label, on, fn) => { const b=document.createElement("button"); b.className="chip"+(on?" on":""); b.innerHTML=label; b.onclick=fn; box.appendChild(b); };
+  box.innerHTML = '<span class="lbl">BRAND</span>';
+  mk("ALL", state.brands.size===0, ()=>{ state.brands.clear(); drawBrands(); reset(); });
+  brands().forEach(b => mk(`#${esc(b)}<small>${shops.filter(s=>s.brand===b).length}</small>`, state.brands.has(b), ()=>{ state.brands.has(b)?state.brands.delete(b):state.brands.add(b); drawBrands(); reset(); }));
   drawModels();
   $("brandList").innerHTML = brands().map(b=>`<option value="${esc(b)}">`).join("");
 }
@@ -308,9 +325,10 @@ function drawModels(){
   const box = $("models"), list = models(); box.innerHTML = "";
   if (state.model && !list.some(([k])=>k===state.model)) state.model = "";
   box.style.display = list.length ? "flex" : "none";
-  const mk = (label, on, fn) => { const b=document.createElement("button"); b.className="chip"+(on?" on":""); b.textContent=label; b.onclick=fn; box.appendChild(b); };
-  mk("モデル：すべて", !state.model, ()=>{ state.model=""; drawModels(); reset(); });
-  list.forEach(([k,c]) => mk(`👤 ${k} ${c}`, state.model===k, ()=>{ state.model = state.model===k ? "" : k; drawModels(); reset(); }));
+  const mk = (label, on, fn) => { const b=document.createElement("button"); b.className="chip"+(on?" on":""); b.innerHTML=label; b.onclick=fn; box.appendChild(b); };
+  box.innerHTML = '<span class="lbl">MODEL</span>';
+  mk("ALL", !state.model, ()=>{ state.model=""; drawModels(); reset(); });
+  list.forEach(([k,c]) => mk(`#${esc(k)}<small>${c}</small>`, state.model===k, ()=>{ state.model = state.model===k ? "" : k; drawModels(); reset(); }));
 }
 // 店舗カードと商品カードを交互に並べる（店舗が少ないときは商品を後ろに追加）
 function mix(list){
@@ -374,7 +392,7 @@ function card(s){
 }
 function render(){
   const home = !state.mark && !state.q && !state.model && state.brands.size===0 && !state.pref;
-  $("hero").hidden = !home || !$("slides").children.length; $("brandban").hidden = !home;
+  $("hero").hidden = !home || !$("slides").children.length; $("brandban").hidden = !home; $("pickup").hidden = !home;
   const one = state.brands.size===1 ? [...state.brands][0] : "";
   $("secT").textContent = state.mark ? "SELECT" : state.model ? state.model : one ? (ROMAN[one]||one) : "SHOP & ITEMS";
   $("secS").textContent = state.mark ? "外したい商品を選択" : state.model ? "モデル着用アイテム" : one ? one : "店舗とアイテム";
@@ -459,13 +477,18 @@ function drawHome(){
   const byB = {}; pool.forEach(p => (byB[p.brand] = byB[p.brand] || []).push(p));
   const slides = Object.keys(byB).map(b => ({b, ps: pickN(byB[b], 2)}));
   $("slides").innerHTML = slides.map(({b, ps}) => `<button class="slide" data-b="${esc(b)}">${ps.map(p => `<img src="${esc(p.imgs[0])}" alt="" loading="lazy">`).join("")}<span class="ov"><span class="sc">${esc(ROMAN[b]||b)}</span><span class="sub">♥ ${esc(b)} ・ ${byB[b].length} items ♥</span></span></button>`).join("");
-  $("hdots").innerHTML = slides.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("");
+  const LB = "https://gigaplus.makeshop.jp/loveran/", LS = "https://www.loveran.shop";
+  const ban = LOVERAN_BANNERS.top.map(([img, u]) => `<a class="slide" href="${LS + u}" target="_blank" rel="noopener"><img src="${LB + img}" alt=""></a>`).join("");
+  $("slides").innerHTML = ban + $("slides").innerHTML;
+  $("pickup").innerHTML = LOVERAN_BANNERS.sub.map(([img, u]) => `<a href="${LS + u}" target="_blank" rel="noopener"><img src="${LB + img}" alt="" loading="lazy"></a>`).join("")
+    + `<div class="three">${LOVERAN_BANNERS.brand.map(([img, u]) => `<a href="${LS + u}" target="_blank" rel="noopener"><img src="${LB + img}" alt="" loading="lazy"></a>`).join("")}</div>`;
+  $("hdots").innerHTML = [...$("slides").children].map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("");
   const all = [...new Set([...brands(), ...Object.keys(PRODUCTS)])];
   $("brandban").innerHTML = all.map(b => { const n = shops.filter(s => s.brand === b && s.pref !== "オンライン").length, m = (PRODUCTS[b] || []).length; return `<button class="bb" data-b="${esc(b)}" style="background-color:${DEEP[b] || color(b)}"><b>${esc(ROMAN[b] || b)}</b><span>♥ ${n ? "Shop " + n : "Online"}${m ? " ・ Items " + m : ""} ♥</span></button>`; }).join("");
   const items = Object.values(PRODUCTS).reduce((a, x) => a + x.length, 0);
   $("annc").textContent = `全国の店舗 ${shops.filter(s => s.pref !== "オンライン").length}件 ・ アイテム ${items.toLocaleString()}件`;
 }
-document.addEventListener("click", e => { const t = e.target.closest(".slide,.bb"); if (t) goBrand(t.dataset.b); });
+document.addEventListener("click", e => { const t = e.target.closest("button.slide,.bb"); if (t) goBrand(t.dataset.b); });
 $("slides").addEventListener("scroll", e => { const el = e.target, i = Math.round(el.scrollLeft / el.clientWidth); [...$("hdots").children].forEach((d, k) => d.classList.toggle("on", k === i)); }, {passive:true});
 $("slides").addEventListener("touchstart", () => $("slides")._t = Date.now(), {passive:true});
 setInterval(() => { const el = $("slides"); if ($("hero").hidden || !el.children.length || Date.now() - (el._t || 0) < 6000) return; const r = el.getBoundingClientRect(); if (r.bottom < 0) return; const i = Math.round(el.scrollLeft / el.clientWidth); el.scrollTo({left: ((i + 1) % el.children.length) * el.clientWidth, behavior: "smooth"}); }, 4500);
