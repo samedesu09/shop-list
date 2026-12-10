@@ -61,6 +61,23 @@ a.slide img{object-fit:cover;object-position:center}
 .pickup .three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 @media(min-width:640px){.pickup{grid-template-columns:repeat(3,1fr)}.pickup .three{grid-column:1/-1}}
 .pickup[hidden]{display:none}
+.feat{position:fixed;inset:0;z-index:35;background:#fff;overflow-y:auto;-webkit-overflow-scrolling:touch;--fc:#9c1b34}
+.feat[hidden]{display:none}
+.fbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;background:#333;color:#fff;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;font-size:13px;font-weight:700}
+.fbar button{border:1px solid #fff;background:none;color:#fff;border-radius:999px;padding:4px 14px;font-size:13px}
+.fbar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fhero{background:var(--fc)}.fhero img{display:block;width:100%;max-height:70vh;object-fit:contain;margin:0 auto}
+.ftitle{text-align:center;padding:26px 16px 22px;color:#fff;background:var(--fc);background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.08) 0 2px,transparent 2px 9px,rgba(0,0,0,.07) 9px 11px,transparent 11px 22px),repeating-linear-gradient(90deg,rgba(255,255,255,.08) 0 2px,transparent 2px 9px,rgba(0,0,0,.07) 9px 11px,transparent 11px 22px);position:relative}
+.ftitle:after{content:"";position:absolute;inset:7px;border:1px solid rgba(255,255,255,.7);pointer-events:none}
+.ftitle .fshop{font-family:var(--serif);font-size:12px;letter-spacing:.3em}
+.ftitle h2{margin:4px 0 2px;font-family:var(--script);font-weight:400;font-size:46px;line-height:1.15;text-shadow:0 2px 8px rgba(0,0,0,.2)}
+.ftitle p{margin:0;font-size:12px;letter-spacing:.06em}
+.ftitle i{display:block;font-style:normal;font-family:var(--serif);font-size:13px;letter-spacing:.12em;margin-top:8px}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px 10px;padding:18px 12px}
+@media(min-width:640px){.fgrid{grid-template-columns:repeat(4,1fr)}}
+.fmore{text-align:center;padding:4px 12px 10px}.fmore a{display:inline-block;border:1px solid #333;border-radius:999px;padding:9px 22px;font-size:13px;color:#333;text-decoration:none}
+.fother{padding:10px 12px 40px}.fchips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+.fchips a{border:1px solid var(--c);color:var(--c);border-radius:999px;padding:5px 12px;font-size:12px;text-decoration:none;background:#fff}
 .ptl{grid-column:1/-1;text-align:center;font-family:var(--serif);font-weight:500;font-size:20px;letter-spacing:.24em;padding-top:8px}
 /* brand banners */
 .brandban{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px 12px 6px}
@@ -197,6 +214,10 @@ main.marking{grid-template-columns:repeat(3,1fr);gap:6px}
   <button class="btn" id="btnSetClose" style="margin-top:8px">閉じる</button>
 </section>
 
+<section class="feat" id="feat" hidden>
+  <div class="fbar"><button id="featBack">‹ 戻る</button><span id="featShop"></span></div>
+  <div id="featBody"></div>
+</section>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -224,7 +245,22 @@ const DRW_BANNERS = {
 };
 const PRODUCT_FILES = {"フランデランジェリー":"p-fran.json","DRW":"p-drw.json","ラブラン":"p-loveran.json","エメフィール":"p-aimerfeel.json","ラヴィジュール":"p-minamo.json"};
 
-let PRODUCTS = {};
+let PRODUCTS = {}, FEATS = [];
+// --- 特集ページ（バナーの先をサイト内で表示） ---
+function route(){
+  const m = location.hash.match(/^#f=([\w-]+)/), f = m && FEATS.find(x => x.id === m[1]), v = $("feat");
+  if (!f) { v.hidden = true; document.body.style.overflow = ""; return; }
+  v.style.setProperty("--fc", f.color);
+  $("featBody").innerHTML = `<div class="fhero"><img src="${esc(f.banner)}" alt=""></div>
+    <div class="ftitle"><span class="fshop">${esc(f.shop)} SPECIAL</span><h2>${esc(f.title)}</h2><p>${esc(f.sub)}</p><i>♥ ${f.items.length} items ♥</i></div>
+    <div class="fgrid">${f.items.map(pcard).join("")}</div>
+    <div class="fmore"><a href="${esc(f.link)}" target="_blank" rel="noopener">${esc(f.shop)} 公式サイトの特集を見る ›</a></div>
+    <div class="fother"><div class="ptl">OTHER SPECIAL</div><div class="fchips">${FEATS.filter(x => x.id !== f.id).map(x => `<a href="#f=${x.id}" style="--c:${x.color}">${esc(x.shop)} ・ ${esc(x.title)}</a>`).join("")}</div></div>`;
+  $("featShop").textContent = f.shop + " ・ " + f.title;
+  v.hidden = false; v.scrollTop = 0; document.body.style.overflow = "hidden";
+}
+let FROM_IN = false;
+window.addEventListener("hashchange", () => { FROM_IN = true; route(); });
 let shops = [], sha = null, shown = PAGE, editing = null, pendingImg = null;
 const state = {brands:new Set(), pref:"", q:"", model:""};
 const $ = id => document.getElementById(id);
@@ -262,7 +298,10 @@ async function load(){
       PRODUCTS[b] = j.items.map(([name, price, u, imgs, model]) => ({name, price, url: j.base_url + u, imgs: imgs.map(x => j.base_img + x), model: model || ""}));
     } catch (e) {}
   }));
-  setup(); drawHome(); render();
+  try { const fj = await (await fetch("features.json?t=" + Date.now(), {cache:"no-store"})).json();
+    FEATS = fj.feats.map(f => { const b = fj[f.site]; return {...f, items: f.items.map(([name, price, u, imgs]) => ({name, price, url: b.base_url + u, imgs: imgs.map(x => b.base_img + x), model: "", brand: f.shop === "DRW" ? "DRW" : "ラブラン"}))}; });
+  } catch (e) { FEATS = []; }
+  setup(); drawHome(); render(); route();
 }
 
 async function saveAll(message){
@@ -486,7 +525,7 @@ function drawHome(){
   const slides = Object.keys(byB).map(b => ({b, ps: pickN(byB[b], 2)}));
   $("slides").innerHTML = slides.map(({b, ps}) => `<button class="slide" data-b="${esc(b)}">${ps.map(p => `<img src="${esc(p.imgs[0])}" alt="" loading="lazy">`).join("")}<span class="ov"><span class="sc">${esc(ROMAN[b]||b)}</span><span class="sub">♥ ${esc(b)} ・ ${byB[b].length} items ♥</span></span></button>`).join("");
   const LB = "https://gigaplus.makeshop.jp/loveran/", LS = "https://www.loveran.shop";
-  const A = ([img, u], cls) => `<a${cls ? ` class="${cls}"` : ""} href="${u}" target="_blank" rel="noopener"><img src="${img}" alt="" loading="lazy"></a>`;
+  const A = ([img, u], cls) => { const f = FEATS.find(x => x.link === u); return `<a${cls ? ` class="${cls}"` : ""} href="${f ? "#f=" + f.id : u}"${f ? "" : ' target="_blank" rel="noopener"'}><img src="${img}" alt="" loading="lazy"></a>`; };
   const L = x => x.map(([i, u]) => [LB + i, LS + u]), D = x => x.map(([i, u]) => [DRW_BANNERS.img + i, DRW_BANNERS.site + u]);
   const lt = L(LOVERAN_BANNERS.top), dt = D(DRW_BANNERS.top), ban = [];
   for (let i = 0; i < Math.max(lt.length, dt.length); i++) { if (lt[i]) ban.push(A(lt[i], "slide")); if (dt[i]) ban.push(A(dt[i], "slide")); }
@@ -505,6 +544,7 @@ $("slides").addEventListener("touchstart", () => $("slides")._t = Date.now(), {p
 setInterval(() => { const el = $("slides"); if ($("hero").hidden || !el.children.length || Date.now() - (el._t || 0) < 6000) return; const r = el.getBoundingClientRect(); if (r.bottom < 0) return; const i = Math.round(el.scrollLeft / el.clientWidth); el.scrollTo({left: ((i + 1) % el.children.length) * el.clientWidth, behavior: "smooth"}); }, 4500);
 window.addEventListener("scroll", () => $("totop").classList.toggle("show", scrollY > 800), {passive:true});
 $("totop").onclick = () => window.scrollTo({top: 0, behavior: "smooth"});
+$("featBack").onclick = () => { if (FROM_IN) history.back(); else { history.replaceState(null, "", location.pathname + location.search); route(); } };
 load();
 </script>
 </body>
